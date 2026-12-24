@@ -1,0 +1,4 @@
+numpy==2.2.6
+scipy==1.15.3
+tifffile==2025.6.11
+Pillow==11.3.0

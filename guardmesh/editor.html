@@ -1,0 +1,195 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GuardMesh · GrowPatch review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101719;color:#e8eeec;font:15px/1.5 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+header,main,footer{max-width:1520px;margin:auto;padding:16px 3vw}header{display:flex;align-items:center;gap:18px;border-bottom:1px solid #334345}
+b.brand{font-size:24px;letter-spacing:-1px}b.brand i{color:#69d7c0;font-style:normal}small,.muted,footer{color:#a5b7b9;font-size:13px}
+h1{font-weight:480;letter-spacing:-.6px;margin:6px 0 0;font-size:26px}h2{font-size:16px;font-weight:600;margin:0}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:9px}.between{justify-content:space-between}
+button,input,select{font:inherit;color:inherit;border:1px solid #415355;background:#263537;border-radius:6px;padding:7px 11px}button,select{cursor:pointer}input{width:68px}
+button:hover{border-color:#adf4e5}button:disabled{opacity:.38;cursor:default}
+.primary{background:#87e2cd;color:#102321;border-color:#87e2cd;font-weight:600}.warn{color:#ffbd77;border-color:#a07147}
+.grid{display:grid;grid-template-columns:minmax(310px,39fr) minmax(450px,61fr);gap:16px;margin:17px 0}
+section{background:#182325;border:1px solid #334346;border-radius:10px;padding:16px;min-width:0}
+canvas{display:block;width:100%;background:#101010;max-width:100%;border-radius:4px}#map{cursor:crosshair}
+.planes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0;text-align:center;color:#afbfbe;font:13px monospace}
+.planes canvas{margin-top:6px;aspect-ratio:1}
+.legend{display:flex;gap:15px;flex-wrap:wrap;margin:9px 0;font-size:13px}
+.ac{color:#68dbce}.ad{color:#ffb85c}.rm{color:#ff627b}.bl{color:#c9a6ff}
+hr{height:1px;border:0;background:#324244;margin:16px 0}
+#log{margin-left:auto;font:13px monospace;color:#92dbc8}#notice{color:#ffce82;overflow-wrap:anywhere;margin:12px 0}
+#stats{font:13px monospace;color:#adceca}
+#summary{margin:10px 0;color:#ffd196}.tag{font:12px monospace;letter-spacing:.06em;color:#a4dfd3}
+#history>div{padding:6px 0}#history button{padding:4px 9px;font-size:13px}
+#empty{padding:9px 0}body.busy main{pointer-events:none;opacity:.7}a{color:#8fe4d1}
+@media(max-width:930px){.grid{grid-template-columns:1fr}#map{max-width:520px;margin:auto}header{flex-wrap:wrap}}
+.detail{display:grid;grid-template-columns:minmax(135px,1fr) minmax(140px,1fr);gap:16px;margin-top:14px;align-items:center}
+#lens{cursor:crosshair;aspect-ratio:1;border:1px solid #526364}
+#map{max-height:50vh;width:auto;max-width:100%;margin:auto}
+#clearPins{font-size:13px;margin-top:7px}#pinCount{color:#92ccff}
+#summary strong{color:#fff}#detailText{font-size:14px;line-height:1.6}
+#frameWarning{color:#ffd196}button:focus-visible{outline:2px solid #8ce2ce}
+@media(max-width:450px){.detail{grid-template-columns:1fr}.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header><b class="brand">Guard<i>Mesh</i></b><span class="tag" id="mode">LOCAL WORKSPACE</span><span id="log"></span></header>
+<main>
+<div class="line between"><h1>Inspect the growth front</h1><span id="stats"></span></div>
+<div id="demo"></div>
+<div class="grid">
+<section><div class="line between"><h2>Unwrapped CT · UV grid</h2><button id="labels">Hide overlay</button></div>
+<div class="legend"><span class="ac">■ Accepted</span><span class="ad">■ New</span><span class="rm">■ Preview cut</span><span class="bl">× Excluded</span></div>
+<canvas id="map"></canvas>
+<p class="muted" id="guide">Click orange to preview a cut. Use the row and column to inspect a cell by its zero-based address.</p>
+<div class="line"><label>Row <input id="row" type="number" min="0"></label><label>Col <input id="col" type="number" min="0"></label><label>Radius <input id="radius" type="number" min="1" max="100" value="5"></label><button id="go">Locate</button></div>
+<div class="detail"><canvas id="lens" width="504" height="504" aria-label="Brush detail. Click a red vertex to protect it."></canvas>
+<div id="detailText"><h2>Vertex detail</h2><div class="rm">● Remove</div><div style="color:#fdec79">● Retain for support or branch</div>
+<div id="pinCount"></div><div class="muted" id="pinHelp">Click a new vertex here to keep it for this cut. Click again to unpin.</div>
+<button id="clearPins">Clear pins</button></div></div>
+</section>
+<div><section>
+<div class="line between"><h2>Adjacent CT slices</h2><div class="line"><select id="axis" aria-label="Plane"><option value="2">XY</option><option value="1">XZ</option><option value="0">YZ</option></select><button id="prev">−1</button><button id="next">+1</button><button id="center">Center</button></div></div>
+<div class="planes" id="panels"></div><small id="coords"></small>
+<hr>
+<div class="line"><button id="preview" class="primary">Preview cut</button><button id="cancel">Cancel preview</button></div>
+<label id="strictLine" style="display:block;margin-top:12px"><input type="checkbox" style="width:auto" id="faceLock"> Keep faces centered outside the ring</label>
+<div id="summary" aria-live="polite"></div><div id="frameWarning"></div>
+<div class="line"><button class="warn" id="remove">Remove once</button><button id="block" class="primary">Remove &amp; exclude</button></div>
+<p class="muted">Only new vertices inside the ring can be removed. Affected faces can extend past the ring. Inspect adjacent slices before confirming. A persistent exclusion protects the selected grid positions. Nearby growth may still cross sheets.</p>
+</section>
+<section style="margin-top:15px"><div class="line between"><h2>Saved decisions</h2><button id="export">Export copy</button></div>
+<div id="history"></div><small>Release permits regrowth. Restore recovers stored geometry after all exclusions are released, if the slots are empty.</small>
+<hr>
+<div class="line"><select id="steps" aria-label="Growth steps"><option value="1">1 generation</option><option value="5">5 generations</option></select>
+<label id="opt"><input type="checkbox" style="width:auto" id="filter"> R9 filter</label>
+<button id="resume">Resume with protection</button></div>
+<div id="notice" role="status"></div>
+</section></div></div>
+</main><footer>GuardMesh 0.2.1 · Native GrowPatch continuation with a fixed checkpoint · Orange indicates new geometry. Evaluate layer identity on the slices. The displayed intersections use complete quads. No reference surfaces are loaded by the editor.</footer>
+<script>
+const replay=/*REPLAY*/null;
+const $=id=>document.getElementById(id),colors=['','#62edd6','#ffb54f','#ff536a'];
+let f, show=true, busy=false, example=0, stage='start', tick=0;
+const map=$('map');
+const image=(src,draw)=>{let seq=tick,img=new Image();img.onload=()=>{if(seq===tick)draw(img)};img.src=src};
+function draw(){
+ ++tick;
+ const [h,w]=f.shape;
+ map.width=w*12;map.height=h*12;
+ image(f.texture,img=>{
+ const c=map.getContext('2d'); c.drawImage(img,0,0,map.width,map.height);
+ if(!show){drawLens();return}
+ for(const [ls,col] of [[f.old,'#4fe2c62b'],[f.new,'#ffac40bd'],[f.gone,'#ff3059db']]){
+  c.fillStyle=col;for(const [r,k] of ls)c.fillRect(k*12,r*12,12,12);
+ }
+ c.strokeStyle='#c99dff';c.lineWidth=3;
+ for(const [r,k] of f.blocks){let x=k*12,y=r*12;c.beginPath();c.moveTo(x-4,y-4);c.lineTo(x+4,y+4);c.moveTo(x-4,y+4);c.lineTo(x+4,y-4);c.stroke()}
+ let x=f.col*12+6,y=f.row*12+6;
+ if(f.delta){
+  c.lineWidth=4;c.strokeStyle='#071113';c.beginPath();c.arc(x,y,f.radius*12,0,2*Math.PI);c.stroke();
+  c.strokeStyle='#fff';c.lineWidth=2;c.stroke();
+  for(const [pts,color] of [[f.deleted,'#ff5370'],[f.delta.kept,'#fdec79'],[f.pins,'#81c4ff']]){
+   for(let [r,k] of pts){
+    c.beginPath();c.arc(k*12,r*12,3.6,0,2*Math.PI);c.fillStyle=color;c.fill();c.strokeStyle='#111';c.lineWidth=1.25;c.stroke()
+   }
+  }
+ }
+ drawLens();
+ for(const [color,l] of [['#111',6],['white',3]]){c.strokeStyle=color;c.lineWidth=l;c.beginPath();c.arc(x,y,14,0,2*Math.PI);c.moveTo(x-25,y);c.lineTo(x+25,y);c.moveTo(x,y-25);c.lineTo(x,y+25);c.stroke()}
+ });
+ $('panels').replaceChildren();
+ f.samples.forEach((p,i)=>{
+ let box=document.createElement('div'),cv=document.createElement('canvas');cv.width=cv.height=480;
+ box.textContent=p?'XYZ'[f.axis]+' = '+p.z:'Beyond crop';box.append(cv);$('panels').append(box);
+ if(!p)return;
+ image(p.img,img=>{let c=cv.getContext('2d');c.drawImage(img,0,0,480,480);if(!show)return;
+ let scale=480/p.side;c.lineWidth=3.2;c.lineCap='round';
+ for(let [s,x,y,u,v] of f.lines[i]){c.strokeStyle=colors[s];c.beginPath();c.moveTo((x-p.x+.5)*scale,(y-p.y+.5)*scale);c.lineTo((u-p.x+.5)*scale,(v-p.y+.5)*scale);c.stroke()}
+ });
+ });
+}
+function lensFrame(){
+ let width=Math.max(11,Math.min(205,2*f.radius+5));
+ return [f.col+.5-width/2,f.row+.5-width/2,width];
+}
+function drawLens(){
+ const lens=$('lens'),c=lens.getContext('2d'),[x,y,w]=lensFrame(),z=lens.width/w;
+ c.fillStyle='#0e1416';c.fillRect(0,0,lens.width,lens.height);
+ c.drawImage(map,-x*z,-y*z,map.width/12*z,map.height/12*z)
+}
+function render(){
+ draw(); $('log').textContent=(replay?'Recorded':'Saved')+' · '+f.last+' · '+f.id.slice(0,8);
+ $('stats').textContent=f.fixed+' accepted vertices   /   '+f.new.length+' new faces   /   '+f.blocks.length+' exclusions   /   G'+f.g;
+ for(let k of ['row','col','axis','radius']){$(k).value=f[k];$(k).disabled=!!replay}
+ $('coords').textContent='Local XYZ  '+f.center.map(x=>x.toFixed(2)).join('  ·  ')+'    /    shift '+f.shift+' voxels';
+ $('faceLock').checked=!!f.keep_faces;
+ $('summary').textContent=f.delta?'Remove '+f.delta.vertices+' of '+f.delta.requested+' new vertices inside radius '+f.delta.radius+' · '+f.delta.removed+' faces affected ('+f.delta.outer_faces+' centered outside). '+f.delta.kept.length+' new vertices retained. '+f.delta.protected+' accepted points protected.':'No pending changes.';
+ $('frameWarning').textContent=f.warning||'';
+ $('clearPins').disabled=!f.pins.length;
+ $('pinCount').textContent='● '+f.pins.length+' keep pins';
+ for(let id of ['remove','block','cancel'])$(id).disabled=!f.delta;
+ $('preview').disabled=!!f.delta||!f.new.length;
+ $('resume').disabled=!f.native;$('opt').hidden=!f.r9;
+ $('history').replaceChildren();
+ if(!f.actions.length)$('history').innerHTML='<div class="muted" id="empty">No edits yet.</div>';
+ for(let a of f.actions){
+ let item=document.createElement('div');item.className='line';item.textContent='#'+a.id+' · '+a.n+' vertices · '+(a.active?'excluded':a.restored?'restored':'open');
+ for(let cmd of a.active?['release']:a.restored?[]:['restore','reblock']){
+ let b=document.createElement('button');b.textContent=cmd[0].toUpperCase()+cmd.slice(1);b.onclick=()=>act(cmd,{action:a.id});item.append(b)}
+ $('history').append(item);
+ }
+ if(replay){
+ for(const k of ['prev','next','center','go','export','steps','opt','clearPins','pinHelp','strictLine'])$(k).hidden=true;
+ $('preview').disabled=stage!=='start';$('resume').disabled=stage!=='block';
+ $('resume').textContent='Replay 1 generation';
+ if(stage==='remove'||stage==='open')$('history').querySelectorAll('button').forEach(b=>{if(b.textContent==='Reblock')b.disabled=true});
+ if(!['remove','block','open'].includes(stage))$('history').querySelectorAll('button').forEach(b=>b.disabled=true)
+ }
+}
+const view=()=>({row:+$('row').value,col:+$('col').value,radius:+$('radius').value,axis:+$('axis').value,shift:f?.shift||0,peek:!!f?.delta,pins:f?.pins||[],keep_faces:$('faceLock').checked});
+async function act(cmd,opts={}){
+ if(busy)return;busy=true;document.body.classList.add('busy');$('notice').textContent=cmd==='resume'?'Growing on a copy…':'';
+ try{
+ if(replay){
+ const name=cmd==='view'?(opts.view?.peek?'preview':'start'):({release:'open',restore:'start',reblock:'block',resume:'grown'}[cmd]||cmd);
+ stage=name;f=replay[example].frames[name];render();
+ $('notice').textContent=replay[example].notes[name]||'Recorded inputs only. No files are changed.';return;
+ }
+ const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Guard':'API_TOKEN'},body:JSON.stringify({cmd,id:f?.id,...opts})});
+ const data=await res.json();if(!res.ok)throw Error(data.error);
+ f=data.frame||data;render();
+ if(data.result){let r=data.result;$('notice').textContent=r.path?'Exported to '+r.path:r.added!==undefined?'Added '+r.added+' vertices. '+r.moved+' native shifts and '+r.missing+' missing points corrected.':'Saved a new revision.'}
+ else if(!f.native)$('notice').textContent='To grow here, restart the server with --exe and --normal.';
+ }catch(e){$('notice').textContent=e.message;for(const k of ['block','remove'])$(k).disabled=true;$('preview').disabled=false}finally{document.body.classList.remove('busy');busy=false}
+}
+function locate(v={}){act('view',{view:{...view(),...v}})}
+map.onclick=e=>{
+ if(replay||!f||busy)return;
+ const r=map.getBoundingClientRect();
+ const row=Math.floor((e.clientY-r.top)/r.height*f.shape[0]),col=Math.floor((e.clientX-r.left)/r.width*f.shape[1]);
+ locate({row,col,shift:0,peek:f.new.some(([a,b])=>a===row&&b===col)});
+};
+$('lens').onclick=e=>{
+ if(replay||!f||busy||!show)return;
+ const r=$('lens').getBoundingClientRect(),[x,y,w]=lensFrame();
+ const a=Math.round(y+w*(e.clientY-r.top)/r.height),b=Math.round(x+w*(e.clientX-r.left)/r.width);
+ let pins=f.pins.filter(([i,j])=>i!==a||j!==b);
+ if(pins.length===f.pins.length)pins.push([a,b]);
+ locate({pins,peek:true});
+};
+$('clearPins').onclick=()=>locate({pins:[],peek:true});
+$('labels').onclick=()=>{show=!show;$('labels').textContent=show?'Hide overlay':'Show overlay';draw()};
+$('faceLock').onchange=()=>{for(let id of ['remove','block'])$(id).disabled=true;locate({peek:true})};
+$('preview').onclick=()=>locate({peek:true});$('cancel').onclick=()=>locate({peek:false});
+$('go').onclick=()=>locate({peek:false,shift:0});
+for(const id of ['row','col','radius'])$(id).oninput=()=>{for(const k of ['remove','block'])$(k).disabled=true;$('preview').disabled=false};
+$('axis').onchange=$('center').onclick=()=>locate({shift:0});$('next').onclick=()=>locate({shift:f.shift+1});$('prev').onclick=()=>locate({shift:f.shift-1});
+for(let k of ['remove','block'])$(k).onclick=()=>act(k,{view:{row:f.row,col:f.col,radius:f.radius,pins:f.pins,keep_faces:f.keep_faces}});
+$('export').onclick=()=>act('export');$('resume').onclick=()=>act('resume',{steps:+$('steps').value,filter:$('filter').checked});
+if(replay){
+ $('mode').textContent='OFFLINE REPLAY · PARIS4';$('guide').textContent='Recorded positions. Preview the cut, cancel or commit. Choose Remove & exclude to replay native growth.';
+ let list=$('demo');list.className='line';list.style.marginTop='12px';
+ replay.forEach((t,i)=>{let b=document.createElement('button');b.textContent=t.title;b.onclick=()=>{example=i;act('view')};list.append(b)});
+ let reset=document.createElement('button');reset.textContent='Reset example';reset.onclick=()=>act('view');list.append(reset);
+}
+act('view');
+</script></html>

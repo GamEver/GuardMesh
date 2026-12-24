@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "guardmesh"
+version = "0.2.1"
+description = "Local fixed-anchor tifxyz correction and protected GrowPatch continuation"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["GrowPatch", "tifxyz", "papyrus", "computed tomography"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3 :: Only",
+]
+requires-python = ">=3.11"
+dependencies = ["numpy>=2,<3", "scipy>=1.14,<2", "tifffile>=2024.9", "Pillow>=11"]
+
+[project.scripts]
+guardmesh = "guardmesh.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["guardmesh*"]
+
+[tool.setuptools.package-data]
+guardmesh = ["editor.html", "r9/README.md"]

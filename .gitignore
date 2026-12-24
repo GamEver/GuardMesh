@@ -1,0 +1,26 @@
+# Only source, tests and documentation belong in this tree.
+*
+!/.gitignore
+!/README.md
+!/VALIDATION.md
+!/requirements.txt
+!/pyproject.toml
+!/guardmesh/
+!/guardmesh/*.py
+!/guardmesh/editor.html
+!/guardmesh/r9/
+!/guardmesh/r9/*.py
+!/guardmesh/r9/README.md
+!/tests/
+!/tests/test_*.py
+!/.gitattributes
+!/LICENSE
+!/MANIFEST.in
+!/USAGE.md
+!/CONTRIBUTING.md
+!/docs/
+!/docs/*.md
+!/docs/editor.png
+!/.github/
+!/.github/workflows/
+!/.github/workflows/tests.yml
