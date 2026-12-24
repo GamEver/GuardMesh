@@ -24,3 +24,8 @@
 !/.github/
 !/.github/workflows/
 !/.github/workflows/tests.yml
+!/docs/C01-crowded.png
+!/docs/D01-crowded.png
+!/docs/D13-gap.png
+!/docs/trials.csv
+!/docs/check_results.py

@@ -2,6 +2,8 @@
 
 GuardMesh preserves a reviewed checkpoint across a native GrowPatch run. Its brush cannot determine which papyrus layer is correct. In the stricter trial, a planned VC3D stroke removed less reference-connected area than the default GuardMesh cut.
 
+[Side-by-side surfaces and XY sections](docs/README.md) · [Per-start results](docs/trials.csv) · [Source and terms](docs/README.md#source-and-use)
+
 ## Test design
 
 Two automated trials used separate regions of [PHercParis4](https://scrollprize.org/data_browser/PHercParis4), from Vesuvius Challenge — CT Scans of Herculaneum Papyri. Each used two starts per region. Starts can overlap within a region. Both trials used the same scroll, with disjoint CT byte ranges and M7 chunks between trials.

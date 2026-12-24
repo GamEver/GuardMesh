@@ -47,10 +47,16 @@ Continuation requires the separate [Volume Cartographer](https://github.com/Scro
 
 In the stricter same-scroll comparison, both GuardMesh and a planned VC3D stroke met all 26 selection targets. Native optimization moved some retained vertices and removed less reference-connected area overall. GuardMesh preserved retained coordinates and generations through the next growth step. The experiments did not measure human editing time.
 
+![Real Paris 4 input and two native continuations with CT sections and a grid detail](docs/D01-crowded.png)
+
+*First start of the strict trial. Both cuts reached all 28 required positions. After one generation, 594 retained coordinates moved in the direct workflow. GuardMesh kept every retained coordinate fixed. Shifts can be subvoxel.*
+
+[Compare three real examples, including a case where the native brush preserved more coverage](docs/README.md) · [Download the paired measurements](docs/trials.csv)
+
 - [User guide](USAGE.md) covers input formats, CLI commands, exclusions and protected growth.
 - [Validation](VALIDATION.md) describes the matched comparison, collateral damage and limits.
 - [Contributing and tests](CONTRIBUTING.md) explains how to run the synthetic suite.
 
 ## License and credits
 
-GuardMesh is available under the [MIT License](LICENSE). The example uses generated data. The native comparison used [Vesuvius Challenge — CT Scans of Herculaneum Papyri](https://scrollprize.org/data) and the [PHercParis4 dataset](https://scrollprize.org/data_browser/PHercParis4). Third-party software and scan data have their own terms and are distributed separately.
+The software is available under the [MIT License](LICENSE). The real CT figures and associated measurements are subject to [separate data terms and attribution](docs/README.md#source-and-use). The example uses generated data. The native comparison used [Vesuvius Challenge — CT Scans of Herculaneum Papyri](https://scrollprize.org/data) and the [PHercParis4 dataset](https://scrollprize.org/data_browser/PHercParis4). Third-party software and scan data have their own terms and are distributed separately.
