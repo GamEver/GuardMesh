@@ -19,15 +19,55 @@ def png(a):
     return 'data:image/png;base64,'+b64encode(buf.getvalue()).decode()
 
 
-def surface(m,ct,valid):
-    """Bilinear XY(Z) sampling on a dense UV lattice. No prediction or hole fill."""
+def texture_samples(x,ct,valid,depth):
+    """Sample a signed voxel distance along dXYZ/dcol × dXYZ/drow.
+
+    Each UV pixel belongs to a single complete quad. Skip missing quads,
+    undefined offset directions and samples outside the CT. Limit temporary
+    arrays to one band of rows even for a dense 1200-pixel texture.
+    """
+    require(type(depth) is int and -4<=depth<=4, 'Use an integer depth between -4 and 4')
     h,w=valid.shape
     step=max(1,min(8,1200//max(h,w)))
-    uv=np.indices((h*step,w*step),dtype=np.float32)/step
-    xyz=np.stack([map_coordinates(a,uv,order=1) for a in m.x.transpose(2,0,1)])
-    raw=map_coordinates(ct,xyz[::-1],order=1)
-    visible=valid.repeat(step,axis=0).repeat(step,axis=1)
-    return png(np.where(visible,np.clip(raw*1.55,0,255),16).astype('u1'))
+    mask=valid.repeat(step,axis=0).repeat(step,axis=1)
+    raw=np.zeros(mask.shape,dtype=ct.dtype)
+    for start in range(0,len(mask),64):
+        band=mask[start:start+64]
+        r,c=np.nonzero(band)
+        if not r.size:
+            continue
+        if not depth:
+            # Match the original surface renderer's interpolation and rounding.
+            uv=np.array([start+r,c],np.float32)/step
+            point=np.stack([map_coordinates(a,uv,order=1) for a in x.transpose(2,0,1)])
+            raw[start+r,c]=map_coordinates(ct,point[::-1],order=1)
+            continue
+        i,j=(start+r)//step,c//step
+        u=(c%step).astype(np.float32)[:,None]/step
+        v=((start+r)%step).astype(np.float32)[:,None]/step
+        a,b,d,e=x[i,j],x[i,j+1],x[i+1,j],x[i+1,j+1]
+        point=(a*(1-u)+b*u)*(1-v)+(d*(1-u)+e*u)*v
+        normal=np.cross((b-a)*(1-v)+(e-d)*v,(d-a)*(1-u)+(e-b)*u)
+        size=np.linalg.norm(normal,axis=1)
+        ok=np.isfinite(size)&(size>1e-6)
+        point[ok]+=normal[ok]*(depth/size[ok,None])
+        ok&=((point>=0)&(point<=np.asarray(ct.shape[::-1])-1)).all(-1)
+        band[r,c]=ok
+        r,c,point=r[ok],c[ok],point[ok]
+        raw[start+r,c]=map_coordinates(ct,point[:,::-1].T,order=1)
+    return raw,mask
+
+
+def surface(m,ct,valid,depth=0):
+    raw,mask=texture_samples(m.x,ct,valid,depth)
+    return png(np.where(mask,np.clip(raw*1.55,0,255),16).astype('u1'))
+
+
+def affected_area(faces,pitch):
+    """Geometric area of whole quads touched, including retained triangles."""
+    a,b,c,d=np.moveaxis(faces.astype(float),1,0)
+    area=sum(np.linalg.norm(np.cross(x-a,y-a),axis=1).sum() for x,y in [(b,c),(c,d)])
+    return float(area*.5*(pitch/1000)**2)
 
 
 class Viewer:
@@ -37,7 +77,7 @@ class Viewer:
         require(manifest(Path(cfg['ct']))==cfg['ct_files'],'CT changed')
         self.ct=volume(cfg['ct'],True)
 
-    def frame(self,row=None,col=None,radius=5,axis=2,shift=0,peek=False,pins=(),keep_faces=False):
+    def frame(self,row=None,col=None,radius=5,axis=2,shift=0,peek=False,pins=(),keep_faces=False,core_radius=None,depth=0):
         m,parent,cfg=session(self.w)
         fixed=verify(m,parent,cfg)
         valid=inside(m.xyz,cfg['shape'])
@@ -72,12 +112,26 @@ class Viewer:
             samples.append(dict(z=z,x=u,y=v,side=size,img=png(np.clip(sl*1.55,0,255).astype('u1'))))
         removed=np.zeros_like(fixed)
         delta=None
+        suggestion=None
         warning=''
         if peek:
             try:
-                removed,delta=remove(m,fixed,cfg['shape'],row,col,radius,pins=pins,keep_faces=keep_faces)
+                removed,delta=remove(m,fixed,cfg['shape'],row,col,radius,pins=pins,
+                                     keep_faces=keep_faces,core_radius=core_radius)
             except ValueError as e:
                 warning=str(e)
+                # A wider outer limit can admit cleanup without relaxing the core.
+                # Only offer a separate preview. Never turn a refusal into an edit.
+                if core_radius is not None and warning.startswith('Core cut conflicts with'):
+                    for outer in range(radius+1,min(100,radius+5)+1):
+                        try:
+                            _,alt=remove(m,fixed,cfg['shape'],row,col,outer,pins=pins,
+                                         keep_faces=keep_faces,core_radius=core_radius)
+                        except ValueError:
+                            continue
+                        suggestion=dict(radius=outer,cleanup=alt['cleanup_vertices'],
+                                        vertices=alt['vertices'],faces=alt['removed'])
+                        break
         cells=quad(m.x)[full]
         states=np.where(quad(removed).any(-1),3,np.where(old,1,2))[full]
         xs=[]
@@ -96,9 +150,10 @@ class Viewer:
                                 pts.extend(np.delete(a+(b-a)*((z-a[axis])/(b[axis]-a[axis])),axis).round(2).tolist())
                         if len(pts)==4:lines.append([int(s),*pts])
             xs.append(lines)
-        return dict(id=cfg['id'],row=row,col=col,axis=axis,shift=shift,radius=radius,
+        return dict(id=cfg['id'],row=row,col=col,axis=axis,shift=shift,radius=radius,core_radius=core_radius,
                     seed=m.seed,center=center.round(2).tolist(),samples=samples,lines=xs,
-                    warning=warning,keep_faces=keep_faces,pins=list(pins),deleted=np.argwhere(removed).tolist(),texture=surface(m,self.ct,full),shape=list(full.shape),new=np.argwhere(new).tolist(),
+                    pitch=cfg['pitch'],depth=depth,affected_mm2=affected_area(cells[states==3],cfg['pitch']),
+                    warning=warning,suggestion=suggestion,keep_faces=keep_faces,pins=list(pins),deleted=np.argwhere(removed).tolist(),texture=surface(m,self.ct,full,depth),shape=list(full.shape),new=np.argwhere(new).tolist(),
                     old=np.argwhere(old).tolist(),gone=np.argwhere(quad(removed).any(2)&full).tolist(),
                     blocks=np.argwhere((m.marker>0)|m.hidden).tolist(),delta=delta,
                     fixed=int(fixed.sum()),g=int(m.g[m.visible].max()),last=cfg['operation'],
@@ -113,7 +168,8 @@ class Viewer:
         require(head(self.w)['id']==d['id'],'Stale preview. Refresh first.')
         if cmd in ('block','remove'):
             v=d['view']
-            result=edit(self.w,v['row'],v['col'],v['radius'],cmd=='block',expected=d['id'],pins=v.get('pins',()),keep_faces=v.get('keep_faces',False))
+            result=edit(self.w,v['row'],v['col'],v['radius'],cmd=='block',expected=d['id'],
+                        pins=v.get('pins',()),keep_faces=v.get('keep_faces',False),core_radius=v.get('core_radius'))
         elif cmd in ('release','restore','reblock'):
             result=change(self.w,d['action'],cmd,expected=d['id'])
         elif cmd=='export':
@@ -125,7 +181,7 @@ class Viewer:
         return dict(result=result,frame=self.frame())
 
 
-def serve(w,port,exe,normal,m7):
+def serve(w,port,exe,normal,m7,*,initial_view=None):
     view=Viewer(w,exe,normal,m7)
     token=secrets.token_urlsafe()
     html=Path(__file__).with_name('editor.html').read_text().replace('API_TOKEN',token)
@@ -148,7 +204,11 @@ def serve(w,port,exe,normal,m7):
             try:
                 size=int(self.headers['Content-Length'])
                 require(0<size<=4096,'Invalid request')
-                response=view.call(json.loads(self.rfile.read(size)))
+                request=json.loads(self.rfile.read(size))
+                if (initial_view and request.get('cmd')=='view' and 'view' not in request
+                        and not request.get('id') and head(w)['id']==initial_view['id']):
+                    request['view']=initial_view['view']
+                response=view.call(request)
                 body=json.dumps(response,allow_nan=False)
             except Exception as e:
                 return self.send(json.dumps(dict(error=str(e))),status=400)

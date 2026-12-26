@@ -15,6 +15,30 @@ Open [the local editor](http://127.0.0.1:8765/). Click an orange cell or enter r
 
 The green area belongs to the accepted parent. Orange means added since acceptance. Neither color certifies anatomy. White is the selected face, red is the proposed cut and violet crosses show exclusions. UV is the surface grid, with zero-based row first. Texture is trilinear CT sampled on bilinearly interpolated complete faces. Section lines are intersections with the two triangles of each complete face. Cropped or partial faces may be absent from the display.
 
+## Inspecting depth and scale
+
+Use **CT depth** to sample the unwrapped texture from −4 to +4 voxels along the local unit normal. Hide the overlay to compare fiber patterns. The sign follows the grid orientation (column tangent crossed with row tangent). It has no universal inside or outside meaning. Return to **Surface** for zero offset. A click still selects the same UV address. Keep the adjacent sections visible to check geometry. Depth changes only the texture, leaving the mesh, intersections, selected positions and revision untouched.
+
+The offset is in isotropic CT voxels and the editor displays its physical distance in micrometers. Samples outside the crop, offsets with an undefined normal and missing faces appear blank. Adjacent cells can have different normals. Texture seen away from zero may belong to another sheet. The dimensions under the three sections give their physical width. The cut summary estimates the area of every affected complete in-volume quad by summing two triangles per quad. It includes any surviving partial triangles and does not measure lost reference coverage.
+
+## Checking a VC3D round trip
+
+Keep the GuardMesh workspace and the exact exported directory you imported into VC3D. Export the same object from VC3D into a different directory and compare the two copies.
+
+```sh
+guardmesh compare exported.tifxyz reopened.tifxyz
+```
+
+This command reads both directories without opening the workspace, reading CT, correcting values or writing files. It expects the six channels x, y, z, generations, binary mask and growth_exclusions. It checks UUID, fixed seed, scale and shared provenance, aligns on the exact unique seed and requires the entire original grid to fit. Expansions also require another unchanged visible point. It can inspect empty positions that still have a generation, even if ordinary editing would reject the export. Inspect **original.warnings** and **exported.warnings** in the JSON report.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Same decoded channels, grid shape and reported maximum generation. Both copies may share a warning. |
+| 2 | Values, grid shape or reported maximum generation differ. Inspect lost and moved visible vertices, exclusion changes and cleared extrapolations separately. |
+| 1 | Input error or unreliable correspondence. No conclusion about equality. |
+
+The check ignores unrelated metadata and file compression. It cannot validate registration to CT or sheet identity. Use it on two exports of one object. Different GuardMesh revisions get different UUIDs. For an example see the [VC3D round trip](docs/transfer.md#vc3d-round-trip).
+
 ## Selecting faces and vertices
 
 Clicking a new face previews immediately. Numeric input followed by **Preview cut** works too. The detail lens shows a white ring, red vertex dots for actual deletions, red shading for affected complete faces, and yellow points for new geometry retained inside the disk. Protect individual vertices with a click in the lens. Blue indicates a keep pin, including a pinned point outside this particular disk. Pins last until you clear them, reload, or commit a change. They are not growth exclusions. Placing a pin on an accepted or empty vertex in the browser will stop the preview. If you see a warning, adjust the selection and preview again. The base still protects all accepted points.
@@ -28,9 +52,29 @@ guardmesh block work 6 10 --radius 3 --keep 5 10
 
 A visible point can represent useful surface even when it is inside the red region. The brush knows which geometry you accepted. It cannot decide which sheet the additions follow. Inspect the adjacent slices and keep the workspace for undo.
 
+### Core cut
+
+Use two radii when you know which part must go and want to limit the surrounding damage. Set **Radius** to the outer limit. Turn on **Core cut** and enter a positive **Inner radius** no larger than that limit. The inner radius accepts decimals. Distances use grid intervals measured from the center of the selected face. Both boundaries are inclusive.
+
+The dashed ring encloses the required new vertices. The editor removes those points and checks what is left. Each remaining addition must belong to complete, edge-connected faces supported from the seed. A surviving piece also needs two faces touching the accepted rim if its original branch had at least two. Purple diamonds identify points outside the core that would no longer have this support. They count as additional removals. Check them before committing.
+
+The entire request is refused if it would hit a pin, cross the outer limit, remove a point from another branch, or break a protected outer face. No partial core is saved. The editor can offer a **separate preview** of the first feasible outer limit within five larger integer radii. This preserves the inner radius and pins. Choosing it only changes the preview. If the current outer boundary is essential, cancel.
+
+Try the following on a fresh synthetic workspace. This removes 22 inner points and five additional points. Releasing the block and restoring the edit recovers all 27.
+
+```sh
+guardmesh preview work 6 10 --radius 5 --core-radius 3.5 --keep-faces
+guardmesh block work 6 10 --radius 5 --core-radius 3.5 --keep-faces
+guardmesh check work
+guardmesh release work 1
+guardmesh restore work 1
+```
+
+Use the same flags on preview and commit. The original brush is available by leaving **Core cut** off or omitting `--core-radius`. It tries to remove as much of the full disk as possible. Neither mode decides whether a point belongs to the right papyrus layer.
+
 ### Keep faces centered outside the ring
 
-One deleted vertex can remove several incident faces, even when that vertex lies inside the ring. Check **Keep faces centered outside the ring** to protect complete quads whose center lies outside your chosen radius. This adds a further restriction to the default brush. It can retain extra vertices or refuse a cut. The preview gives both the affected face count and the count outside. This setting applies to this cut and resets after committing. It does not promise that every point on a retained sheet is anatomically correct. It does not protect partial triangles or every subpixel beyond the ring.
+One deleted vertex can remove several incident faces, even when that vertex lies inside the ring. Check **Keep faces centered outside the outer radius** to protect complete quads whose center lies outside your chosen radius. This works with either brush. It can retain extra vertices or refuse a cut. The preview gives both the affected face count and the count outside. This setting applies to this cut and resets after committing. It does not protect partial triangles or every subpixel beyond the ring.
 
 Use `--keep-faces` on both the preview and commit commands. It can be combined with explicit vertex pins. The following commands assume a fresh synthetic workspace.
 
@@ -85,6 +129,8 @@ guardmesh export sample sample-reviewed.tifxyz
 The optional [R9 filter](guardmesh/r9/README.md) requires a co-registered M7 volume. Passing `--r9-m7 "$D/m7.zarr"` to `serve` enables the checkbox. Passing it to `resume` activates the filter for that run. Calling the native solver directly on an exported mesh bypasses GuardMesh coordinate protection.
 
 ## Contract and failure handling
+
+Continuation now rejects hidden additions at previously free positions and new visible points with generations at or below the previous visible maximum. This prevents silently revealing a masked addition or accepting a stale generation when other points reach the requested maximum. A rejection keeps the previous revision active.
 
 * Use separate tifxyz directories with meta.json, float32 x/y/z and uint16 generations, one grayscale page each. Require a unique version 1 fixed-vertex seed_anchor, UUID, positive isotropic scale, full parent grid containment and a matching column/row grid_offset on distinct inputs. No resampling. Ordinary growth uses an integral grid step. Masks must be 0/255, exclusions uint8, both the same resolution as XYZ. A valid hidden vertex keeps its original XYZ and generation. Conflicting visible masks and markers, unsupported channels, incompatible coordinate transforms, cropped inputs and orphan generations are rejected. LZW TIFF decoding uses Pillow with dtype and size checks.
 * CT must be a complete local, uncompressed single-channel uint8, C-order, ZYX OME-Zarr v2 crop with level 0, dot-separated chunks and isotropic micrometre scale. Up to 128 Mi voxels. No extra transforms. The viewer reads the crop into memory. M7 for optional filtering may also be a matching uint8 NPY or NPZ with raw or m7. No full scroll streaming.

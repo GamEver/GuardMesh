@@ -3,10 +3,13 @@ import numpy as np
 from scipy.ndimage import label, binary_dilation
 
 
-def select(mesh, fixed, shape, row, col, radius, *, pins=(), keep_faces=False):
+def select(mesh, fixed, shape, row, col, radius, *, pins=(), keep_faces=False, core_radius=None):
     from .mesh import align, inside, quad, vertices, require
     require(all(type(x) is int for x in (row,col,radius)) and 1<=radius<=100,
             'Use integer face coordinates and a radius of 1..100')
+    if core_radius is not None:
+        require(type(core_radius) in (int,float) and 0 < core_radius <= radius,
+                'Core radius must be positive and no larger than the outer radius.')
     valid=inside(mesh.xyz,shape)
     full=quad(valid).all(2)
     parent=quad(fixed & valid).all(2)
@@ -35,7 +38,8 @@ def select(mesh, fixed, shape, row, col, radius, *, pins=(), keep_faces=False):
     if keep_faces:
         eligible &= ~vertices(outside_faces)
     aim=disk & eligible & vertices(local) & ~vertices(branch & ~local)
-    require(aim.any(),'No editable vertex under this brush')
+    if core_radius is None:
+        require(aim.any(),'No editable vertex under this brush')
     # All retained additions must still lie on at least one full quad reached
     # by edge adjacency from a parent face touching the stored seed.
     ids,_=label(parent)
@@ -56,13 +60,35 @@ def select(mesh, fixed, shape, row, col, radius, *, pins=(), keep_faces=False):
         supporting=(groups>0) & (counts[groups]>=needed)
         return valid & ~fixed & ~vertices(supporting)
 
-    # Inward repair. Admit the outermost brush vertices first until all
-    # protected vertices have support. Then discard any redundant supports.
+    # A core cut starts with the mandatory points. Removing additional vertices
+    # cannot recover a lost path or add rim contacts to a disconnected piece.
+    # Keep every supported point, and never silently relax the requested core.
+    details={}
+    if core_radius is not None:
+        core=requested & (d<=core_radius)
+        require(core.any(),'No new vertices in the core. Increase the core radius.')
+        drop=closure(core)
+        for mask,why in (
+                (pin, 'a keep pin'),
+                (~disk, 'the outer radius'),
+                (vertices(outside_faces) if keep_faces else False, 'a protected outer face'),
+                (~aim, 'a separate branch or shared corner')):
+            conflict=np.argwhere(drop & mask)
+            if conflict.size:
+                r,c=conflict[0]
+                raise ValueError(f'Core cut conflicts with {why} at vertex ({r}, {c}). '
+                                 'Review the selection or reduce the core radius.')
+        cleanup=np.argwhere(drop & ~core)
+        details=dict(core_radius=core_radius,core_vertices=int(core.sum()),
+                     cleanup_vertices=len(cleanup),cleanup=cleanup.tolist())
+
+    # The default brush fills as much of the outer disk as support permits.
     limit=aim
     def fit(cut):
         dropped=closure(cut)
         return None if (dropped & ~limit).any() else dropped
-    drop=fit(aim)
+    if core_radius is None:
+        drop=fit(aim)
     if drop is None:
         levels=np.unique(d[aim])
         lo,hi=0,len(levels)
@@ -98,4 +124,4 @@ def select(mesh, fixed, shape, row, col, radius, *, pins=(), keep_faces=False):
         branch=int(components[row,col]),before=int(added.sum()),after=int((added&~gone).sum()),
         requested=int(requested.sum()),kept=np.argwhere(requested&~drop).tolist(),
         outside=np.argwhere(drop&~disk).tolist(),protected=int((disk&fixed&valid).sum()),
-        pins=np.argwhere(pin).tolist(),strict=True)
+        pins=np.argwhere(pin).tolist(),strict=True,**details)

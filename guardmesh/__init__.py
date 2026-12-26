@@ -117,6 +117,10 @@ def reconcile(old,m,shape, *, native=True):
         require(m.meta.get('seed_surface_id')==old.meta['uuid'], 'Wrong native parent')
         require(np.array_equal(m.marker>0,blocking),'Native marker drift')
         require(not np.any(m.visible & blocking),'Native refill of excluded point')
+        fresh=~(locked|blocking)
+        require(not np.any(m.hidden & fresh),'Unexpected native hidden addition')
+        require(not np.any(m.visible & fresh & (m.g<=old.g[old.visible].max())),
+                'Invalid generation on a native addition')
     else:
         require(not np.any(m.visible & blocking),'Grown surface overwrote inherited exclusion')
         require(not np.any(m.hidden & a.visible),'Grown mask hides accepted point')
@@ -183,16 +187,18 @@ def init(work,parent,grown,ct):
     return result
 
 
-def preview(work,row,col,radius=5,*,pins=(),keep_faces=False):
+def preview(work,row,col,radius=5,*,pins=(),keep_faces=False,core_radius=None):
     m,orig,cfg=session(work)
-    return remove(m,verify(m,orig,cfg),cfg['shape'],row,col,radius,pins=pins,keep_faces=keep_faces)
+    return remove(m,verify(m,orig,cfg),cfg['shape'],row,col,radius,
+                  pins=pins,keep_faces=keep_faces,core_radius=core_radius)
 
 
-def edit(work,row,col,radius=5,block=True,expected=None,*,pins=(),keep_faces=False):
+def edit(work,row,col,radius=5,block=True,expected=None,*,pins=(),keep_faces=False,core_radius=None):
     with lock(work):
         m,orig,cfg=session(work)
         require(expected is None or expected==cfg['id'],'Stale preview. Reload first.')
-        drop,info=remove(m,verify(m,orig,cfg),cfg['shape'],row,col,radius,pins=pins,keep_faces=keep_faces)
+        drop,info=remove(m,verify(m,orig,cfg),cfg['shape'],row,col,radius,
+                         pins=pins,keep_faces=keep_faces,core_radius=core_radius)
         ref=align(m.xyz,m.seed)
         op=dict(id=len(cfg['actions'])+1, active=block, restored=False,
                 relative_rc=(np.argwhere(drop)-ref).tolist(), xyz=m.x[drop].tolist(),

@@ -5,9 +5,20 @@ from pathlib import Path
 from . import init, preview, edit, change, current, session, verify, export, resume
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        if sys.argv[1:2] == ['compare']:
+            print(json.dumps(dict(status='error', error=message)))
+            self.exit(1)
+        super().error(message)
+
+
 def main():
-    app=argparse.ArgumentParser(description='GuardMesh • versioned local GrowPatch edits')
+    app=_Parser(description='GuardMesh • versioned local GrowPatch edits')
     sub=app.add_subparsers(dest='command',required=True)
+    p=sub.add_parser('compare',help='read-only VC3D round-trip comparison (0 equal, 2 different, 1 error)')
+    p.add_argument('original',type=Path,metavar='ORIGINAL')
+    p.add_argument('exported',type=Path,metavar='EXPORTED')
     def endpoint(name,help):
         p=sub.add_parser(name,help=help)
         p.add_argument('work',type=Path)
@@ -22,6 +33,8 @@ def main():
         for axis in ('row','col'):
             p.add_argument(axis,type=int)
         p.add_argument('--radius',type=int,default=5)
+        p.add_argument('--core-radius',type=float,metavar='R',
+                       help='require all new vertices within R and remove only unsupported extras within --radius')
         p.add_argument('--keep-faces',action='store_true',
                        help='also keep all complete faces centered outside the radius')
         p.add_argument('--keep',type=int,nargs=2,action='append',default=[],metavar=('ROW','COL'),
@@ -42,8 +55,17 @@ def main():
             p.add_argument('--hard',type=int,default=28)
             p.add_argument('--rng',type=int,default=20261220)
     a=app.parse_args()
-    w=a.work
     k=a.command
+    if k=='compare':
+        try:
+            from .compare import compare
+            result=compare(a.original,a.exported)
+            print(json.dumps(result,indent=2,allow_nan=False))
+            return 0 if result['status']=='equal' else 2
+        except Exception as e:
+            print(json.dumps(dict(status='error',error=str(e))))
+            return 1
+    w=a.work
     try:
         if k=='init':
             result=init(w,a.parent,a.grown,a.ct)
@@ -58,9 +80,9 @@ def main():
                         actions=[{key:t[key] for key in ('id','active','restored','selection')} for t in cfg['actions']],
                         **m.metadata(cfg['pitch']))
         elif k=='preview':
-            result=preview(w,a.row,a.col,a.radius,pins=a.keep,keep_faces=a.keep_faces)[1]
+            result=preview(w,a.row,a.col,a.radius,pins=a.keep,keep_faces=a.keep_faces,core_radius=a.core_radius)[1]
         elif k in ('remove','block'):
-            result=edit(w,a.row,a.col,a.radius,k=='block',pins=a.keep,keep_faces=a.keep_faces)
+            result=edit(w,a.row,a.col,a.radius,k=='block',pins=a.keep,keep_faces=a.keep_faces,core_radius=a.core_radius)
         elif k in ('release','restore','reblock'):
             result=change(w,a.action,k)
         elif k=='export':

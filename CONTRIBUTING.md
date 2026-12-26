@@ -11,9 +11,12 @@ python -m pip install -r requirements.txt -e .
 python -m pip check
 python -m unittest discover -s tests -v
 python -m guardmesh.r9.selftest -v
+python docs/check_results.py
+python docs/check_core.py
+python docs/check_transfer.py
 ```
 
-The tests use synthetic inputs. No network access, real scan or native binary is required once the dependencies are installed. Changes to the editor should also be exercised with the [interactive example](README.md#quick-start).
+The tests use synthetic inputs. The resume tests exercise a real subprocess and replay synthetic solver output without running native optimization. The ledger scripts check published measurements separately. No network access, real scan or native binary is required once the dependencies are installed. Changes to the editor should also be exercised with the [interactive example](README.md#quick-start).
 
 ## What to verify
 

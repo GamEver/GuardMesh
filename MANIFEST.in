@@ -1,4 +1,4 @@
 include LICENSE README.md CONTRIBUTING.md USAGE.md VALIDATION.md requirements.txt
-include docs/editor.png
+include docs/*.png docs/*.md docs/*.csv docs/check_results.py docs/check_core.py docs/check_transfer.py docs/reproduce.py
 include guardmesh/editor.html guardmesh/r9/README.md
 include tests/test_*.py

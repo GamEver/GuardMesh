@@ -20,6 +20,11 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
+      - name: Check the published trial ledger
+        run: |
+          python docs/check_results.py
+          python docs/check_core.py
+          python docs/check_transfer.py
       - name: Install from source
         run: |
           python -m pip install -r requirements.txt .
@@ -36,4 +41,5 @@ jobs:
           guardmesh check work
           guardmesh release work 1
           guardmesh restore work 1
+          guardmesh preview work 6 10 --radius 5 --core-radius 3.5 --keep-faces
           guardmesh export work restored.tifxyz

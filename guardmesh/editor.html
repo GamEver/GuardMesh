@@ -29,6 +29,27 @@ hr{height:1px;border:0;background:#324244;margin:16px 0}
 #clearPins{font-size:13px;margin-top:7px}#pinCount{color:#92ccff}
 #summary strong{color:#fff}#detailText{font-size:14px;line-height:1.6}
 #frameWarning{color:#ffd196}button:focus-visible{outline:2px solid #8ce2ce}
+[hidden]{display:none!important}
+input[type=checkbox]{width:16px;height:16px;accent-color:#87e2cd;vertical-align:-2px;margin:0 5px 0 0}
+#coreLine{padding:10px 13px;border-radius:7px;border:1px solid #405153;background:#132022;margin:10px 0}
+#coreLine:has(:checked){border-color:#6baba0}
+#coreLine label{cursor:pointer}
+#coreRadius{width:85px}
+#depthBar{padding:8px 0 0}
+#depthBar select{font-size:14px;padding:5px 8px}
+#sampling{font-variant-numeric:tabular-nums}
+#depthInfo{display:block;margin-top:5px}
+#coreRadius:disabled{opacity:.5}
+#coreHelp{margin:6px 0 0}
+#strictLine{display:block;margin:12px 0}
+#frameWarning:not(:empty){margin:10px 0;padding:9px 12px;border-left:3px solid #ffb85c;background:#322b22}
+#coreLegend{color:#ffc9d4}
+.cleanup{color:#d5b1ff}
+.ringSample{display:inline-block;vertical-align:middle;width:18px;border-top:2px dashed currentColor;margin-right:4px}
+#outerLegend{color:white}
+#outerLegend .ringSample{border-top-style:solid}
+#detailText .rm{color:#ff8b9e}
+#summary strong{font-variant-numeric:tabular-nums}
 @media(max-width:450px){.detail{grid-template-columns:1fr}.grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header><b class="brand">Guard<i>Mesh</i></b><span class="tag" id="mode">LOCAL WORKSPACE</span><span id="log"></span></header>
@@ -39,10 +60,24 @@ hr{height:1px;border:0;background:#324244;margin:16px 0}
 <section><div class="line between"><h2>Unwrapped CT · UV grid</h2><button id="labels">Hide overlay</button></div>
 <div class="legend"><span class="ac">■ Accepted</span><span class="ad">■ New</span><span class="rm">■ Preview cut</span><span class="bl">× Excluded</span></div>
 <canvas id="map"></canvas>
+<div id="depthBar" hidden>
+<div class="line between">
+<label>CT depth <select id="depth" aria-describedby="depthInfo">
+<option value="-4">−4 voxels</option><option value="-3">−3 voxels</option>
+<option value="-2">−2 voxels</option><option value="-1">−1 voxel</option>
+<option value="0" selected>Surface</option><option value="1">+1 voxel</option>
+<option value="2">+2 voxels</option><option value="3">+3 voxels</option><option value="4">+4 voxels</option>
+</select></label>
+<small id="sampling"></small></div>
+<small id="depthInfo">Depth shifts only the UV texture along the local normal. Mesh and CT sections stay fixed.</small>
+</div>
 <p class="muted" id="guide">Click orange to preview a cut. Use the row and column to inspect a cell by its zero-based address.</p>
 <div class="line"><label>Row <input id="row" type="number" min="0"></label><label>Col <input id="col" type="number" min="0"></label><label>Radius <input id="radius" type="number" min="1" max="100" value="5"></label><button id="go">Locate</button></div>
-<div class="detail"><canvas id="lens" width="504" height="504" aria-label="Brush detail. Click a red vertex to protect it."></canvas>
-<div id="detailText"><h2>Vertex detail</h2><div class="rm">● Remove</div><div style="color:#fdec79">● Retain for support or branch</div>
+<div class="detail"><canvas id="lens" width="504" height="504" aria-label="Brush detail. Click a new vertex to toggle a keep pin."></canvas>
+<div id="detailText"><h2>Vertex detail</h2>
+<div id="coreLegend" hidden><div><span class="ringSample"></span>Core boundary</div><div id="outerLegend"><span class="ringSample"></span>Outer limit</div></div>
+<div class="rm" id="removeKey">● Remove</div><div id="cleanupKey" class="cleanup" hidden>◆ Remove for support</div>
+<div style="color:#fdec79">● Retain</div>
 <div id="pinCount"></div><div class="muted" id="pinHelp">Click a new vertex here to keep it for this cut. Click again to unpin.</div>
 <button id="clearPins">Clear pins</button></div></div>
 </section>
@@ -50,11 +85,23 @@ hr{height:1px;border:0;background:#324244;margin:16px 0}
 <div class="line between"><h2>Adjacent CT slices</h2><div class="line"><select id="axis" aria-label="Plane"><option value="2">XY</option><option value="1">XZ</option><option value="0">YZ</option></select><button id="prev">−1</button><button id="next">+1</button><button id="center">Center</button></div></div>
 <div class="planes" id="panels"></div><small id="coords"></small>
 <hr>
+<h2>Cut settings</h2>
+<div id="coreLine">
+ <div class="line between">
+  <label><input id="coreCut" type="checkbox" aria-describedby="coreHelp"> <strong>Core cut</strong></label>
+  <label>Inner radius <input id="coreRadius" type="number" min="0" max="5" step="any" value="3.5" disabled></label>
+ </div>
+ <p id="coreHelp" class="muted">Remove all new vertices in the core. Up to the outer radius, remove only vertices that would lose support. A conflict stops the cut.</p>
+</div>
+<label id="strictLine"><input type="checkbox" id="faceLock"> Keep faces centered outside the outer radius</label>
 <div class="line"><button id="preview" class="primary">Preview cut</button><button id="cancel">Cancel preview</button></div>
-<label id="strictLine" style="display:block;margin-top:12px"><input type="checkbox" style="width:auto" id="faceLock"> Keep faces centered outside the ring</label>
-<div id="summary" aria-live="polite"></div><div id="frameWarning"></div>
+<div id="summary" aria-live="polite"></div><div id="frameWarning" role="alert"></div>
+<div id="alternative" hidden style="margin:12px 0">
+ <p id="alternativeText" class="muted"></p>
+ <button id="tryWider"></button>
+</div>
 <div class="line"><button class="warn" id="remove">Remove once</button><button id="block" class="primary">Remove &amp; exclude</button></div>
-<p class="muted">Only new vertices inside the ring can be removed. Affected faces can extend past the ring. Inspect adjacent slices before confirming. A persistent exclusion protects the selected grid positions. Nearby growth may still cross sheets.</p>
+<p class="muted">Radius sets the outer limit on vertex removal. Affected faces can extend beyond it. Inspect the slices before confirming. Exclusions prevent regrowth at the selected grid positions. Nearby growth may still cross sheets.</p>
 </section>
 <section style="margin-top:15px"><div class="line between"><h2>Saved decisions</h2><button id="export">Export copy</button></div>
 <div id="history"></div><small>Release permits regrowth. Restore recovers stored geometry after all exclusions are released, if the slots are empty.</small>
@@ -64,13 +111,46 @@ hr{height:1px;border:0;background:#324244;margin:16px 0}
 <button id="resume">Resume with protection</button></div>
 <div id="notice" role="status"></div>
 </section></div></div>
-</main><footer>GuardMesh 0.2.1 · Native GrowPatch continuation with a fixed checkpoint · Orange indicates new geometry. Evaluate layer identity on the slices. The displayed intersections use complete quads. No reference surfaces are loaded by the editor.</footer>
+</main><footer>GuardMesh 0.3.0rc2 · Native GrowPatch continuation with a fixed checkpoint · Orange indicates new geometry. Evaluate layer identity on the slices. The displayed intersections use complete quads. No reference surfaces are loaded by the editor.</footer>
 <script>
 const replay=/*REPLAY*/null;
 const $=id=>document.getElementById(id),colors=['','#62edd6','#ffb54f','#ff536a'];
-let f, show=true, busy=false, example=0, stage='start', tick=0;
+let f, show=true, busy=false, dirty=false, example=0, stage='start', tick=0;
 const map=$('map');
 const image=(src,draw)=>{let seq=tick,img=new Image();img.onload=()=>{if(seq===tick)draw(img)};img.src=src};
+function drawSelection(c,scale,left=0,top=0){
+ const delta=dirty?null:f.delta;
+ const x=(f.col+.5-left)*scale,y=(f.row+.5-top)*scale;
+ const ring=(radius,inner)=>{
+  c.save();c.beginPath();c.arc(x,y,radius*scale,0,2*Math.PI);
+  if(inner)c.setLineDash([7,5]);
+  c.lineWidth=4;c.strokeStyle='#071113';c.stroke();
+  c.strokeStyle=inner?'#ffc9d4':'#fff';c.lineWidth=2;c.stroke();
+  c.restore();
+ };
+ if(delta||(!dirty&&f.warning&&f.core_radius!=null)){
+  ring(f.radius,false);
+  if(f.core_radius!=null)ring(f.core_radius,true);
+ }
+ const size=Math.min(9,Math.max(1,scale*.30));
+ function points(items,color,diamond=false){
+  for(const [r,k] of items){
+   const u=(k-left)*scale,v=(r-top)*scale;
+   c.beginPath();
+   if(diamond){
+    const q=size*1.28;
+    c.moveTo(u-q,v);c.lineTo(u,v-q);c.lineTo(u+q,v);c.lineTo(u,v+q);c.closePath();
+   }else c.arc(u,v,size,0,2*Math.PI);
+   c.fillStyle=color;c.fill();c.strokeStyle='#111';c.lineWidth=Math.min(1.5,size*.4);c.stroke();
+  }
+ }
+ if(delta){
+  points(f.deleted,'#ff5370');
+  points(delta.cleanup||[],'#d5b1ff',true);
+  points(delta.kept,'#fdec79');
+ }
+ points(f.pins||[],'#81c4ff');
+}
 function draw(){
  ++tick;
  const [h,w]=f.shape;
@@ -78,22 +158,15 @@ function draw(){
  image(f.texture,img=>{
  const c=map.getContext('2d'); c.drawImage(img,0,0,map.width,map.height);
  if(!show){drawLens();return}
- for(const [ls,col] of [[f.old,'#4fe2c62b'],[f.new,'#ffac40bd'],[f.gone,'#ff3059db']]){
+ for(const [ls,col] of [[f.old,'#4fe2c62b'],[f.new,'#ffac40bd'],[dirty?[]:f.gone,'#ff3059db']]){
   c.fillStyle=col;for(const [r,k] of ls)c.fillRect(k*12,r*12,12,12);
  }
  c.strokeStyle='#c99dff';c.lineWidth=3;
  for(const [r,k] of f.blocks){let x=k*12,y=r*12;c.beginPath();c.moveTo(x-4,y-4);c.lineTo(x+4,y+4);c.moveTo(x-4,y+4);c.lineTo(x+4,y-4);c.stroke()}
  let x=f.col*12+6,y=f.row*12+6;
- if(f.delta){
-  c.lineWidth=4;c.strokeStyle='#071113';c.beginPath();c.arc(x,y,f.radius*12,0,2*Math.PI);c.stroke();
-  c.strokeStyle='#fff';c.lineWidth=2;c.stroke();
-  for(const [pts,color] of [[f.deleted,'#ff5370'],[f.delta.kept,'#fdec79'],[f.pins,'#81c4ff']]){
-   for(let [r,k] of pts){
-    c.beginPath();c.arc(k*12,r*12,3.6,0,2*Math.PI);c.fillStyle=color;c.fill();c.strokeStyle='#111';c.lineWidth=1.25;c.stroke()
-   }
-  }
- }
  drawLens();
+ drawSelection(c,12);
+ if(!dirty&&f.delta)return;
  for(const [color,l] of [['#111',6],['white',3]]){c.strokeStyle=color;c.lineWidth=l;c.beginPath();c.arc(x,y,14,0,2*Math.PI);c.moveTo(x-25,y);c.lineTo(x+25,y);c.moveTo(x,y-25);c.lineTo(x,y+25);c.stroke()}
  });
  $('panels').replaceChildren();
@@ -103,7 +176,7 @@ function draw(){
  if(!p)return;
  image(p.img,img=>{let c=cv.getContext('2d');c.drawImage(img,0,0,480,480);if(!show)return;
  let scale=480/p.side;c.lineWidth=3.2;c.lineCap='round';
- for(let [s,x,y,u,v] of f.lines[i]){c.strokeStyle=colors[s];c.beginPath();c.moveTo((x-p.x+.5)*scale,(y-p.y+.5)*scale);c.lineTo((u-p.x+.5)*scale,(v-p.y+.5)*scale);c.stroke()}
+ for(let [s,x,y,u,v] of f.lines[i]){c.strokeStyle=colors[dirty&&s===3?2:s];c.beginPath();c.moveTo((x-p.x+.5)*scale,(y-p.y+.5)*scale);c.lineTo((u-p.x+.5)*scale,(v-p.y+.5)*scale);c.stroke()}
  });
  });
 }
@@ -114,19 +187,53 @@ function lensFrame(){
 function drawLens(){
  const lens=$('lens'),c=lens.getContext('2d'),[x,y,w]=lensFrame(),z=lens.width/w;
  c.fillStyle='#0e1416';c.fillRect(0,0,lens.width,lens.height);
- c.drawImage(map,-x*z,-y*z,map.width/12*z,map.height/12*z)
+ c.drawImage(map,-x*z,-y*z,map.width/12*z,map.height/12*z);
+ if(show)drawSelection(c,z,x,y);
+}
+function coreControls(){
+ const on=$('coreCut').checked;
+ $('coreRadius').disabled=!on;
+ $('coreRadius').max=$('radius').value;
+ $('coreLegend').hidden=$('cleanupKey').hidden=!on;
+ $('removeKey').textContent=on?'● Remove in core':'● Remove';
 }
 function render(){
+ dirty=false;
  draw(); $('log').textContent=(replay?'Recorded':'Saved')+' · '+f.last+' · '+f.id.slice(0,8);
  $('stats').textContent=f.fixed+' accepted vertices   /   '+f.new.length+' new faces   /   '+f.blocks.length+' exclusions   /   G'+f.g;
  for(let k of ['row','col','axis','radius']){$(k).value=f[k];$(k).disabled=!!replay}
  $('coords').textContent='Local XYZ  '+f.center.map(x=>x.toFixed(2)).join('  ·  ')+'    /    shift '+f.shift+' voxels';
+ $('depthBar').hidden=!!replay||!f.pitch;
+ if(!replay&&f.pitch){
+  $('depth').value=f.depth;
+  $('sampling').textContent=f.depth===0?f.pitch+' µm / voxel':(f.depth>0?'+':'')+Number((f.depth*f.pitch).toFixed(3))+' µm from surface';
+  $('coords').textContent+='    /    '+Number((f.pitch*(f.samples.find(s=>s)?.side||0)/1000).toFixed(3))+' mm per panel';
+  if(!f.samples.some(Boolean))$('coords').textContent='Beyond crop. Choose Center to return.';
+ }
  $('faceLock').checked=!!f.keep_faces;
- $('summary').textContent=f.delta?'Remove '+f.delta.vertices+' of '+f.delta.requested+' new vertices inside radius '+f.delta.radius+' · '+f.delta.removed+' faces affected ('+f.delta.outer_faces+' centered outside). '+f.delta.kept.length+' new vertices retained. '+f.delta.protected+' accepted points protected.':'No pending changes.';
+ $('coreCut').checked=f.core_radius!=null;
+ if(f.core_radius!=null)$('coreRadius').value=f.core_radius;
+ coreControls();
+ const d=f.delta;
+ $('summary').textContent=f.warning?'Cut unavailable. No changes saved.':'No pending changes.';
+ if(d){
+  const lead=document.createElement('strong');
+  lead.textContent='Remove '+d.vertices+' of '+d.requested+' new vertices';
+  if(f.core_radius!=null)lead.textContent+=' ('+d.core_vertices+' in core + '+d.cleanup_vertices+' for support)';
+  $('summary').replaceChildren(lead,'. '+d.removed+' faces affected ('+d.outer_faces+' centered outside). '+d.kept.length+' new vertices retained. '+d.protected+' accepted points protected.');
+  if(f.affected_mm2!=null)$('summary').append(' Affected complete faces span '+f.affected_mm2.toFixed(5)+' mm².');
+ }
  $('frameWarning').textContent=f.warning||'';
+ const option=f.suggestion;
+ $('alternative').hidden=!option;
+ if(option){
+  $('alternativeText').textContent='With the same core and pins, a wider limit would remove '+option.vertices+' vertices including '+option.cleanup+' for support, affecting '+option.faces+' faces. Review the wider cut before saving.';
+  $('tryWider').textContent='Preview outer radius '+option.radius;
+ }
  $('clearPins').disabled=!f.pins.length;
  $('pinCount').textContent='● '+f.pins.length+' keep pins';
- for(let id of ['remove','block','cancel'])$(id).disabled=!f.delta;
+ for(let id of ['remove','block'])$(id).disabled=!f.delta;
+ $('cancel').disabled=!f.delta&&!f.warning;
  $('preview').disabled=!!f.delta||!f.new.length;
  $('resume').disabled=!f.native;$('opt').hidden=!f.r9;
  $('history').replaceChildren();
@@ -138,16 +245,25 @@ function render(){
  $('history').append(item);
  }
  if(replay){
- for(const k of ['prev','next','center','go','export','steps','opt','clearPins','pinHelp','strictLine'])$(k).hidden=true;
+ for(const k of ['prev','next','center','go','export','steps','opt','clearPins','pinHelp','strictLine','coreLine'])$(k).hidden=true;
  $('preview').disabled=stage!=='start';$('resume').disabled=stage!=='block';
  $('resume').textContent='Replay 1 generation';
  if(stage==='remove'||stage==='open')$('history').querySelectorAll('button').forEach(b=>{if(b.textContent==='Reblock')b.disabled=true});
  if(!['remove','block','open'].includes(stage))$('history').querySelectorAll('button').forEach(b=>b.disabled=true)
  }
 }
-const view=()=>({row:+$('row').value,col:+$('col').value,radius:+$('radius').value,axis:+$('axis').value,shift:f?.shift||0,peek:!!f?.delta,pins:f?.pins||[],keep_faces:$('faceLock').checked});
+const view=()=>({depth:+$('depth').value,row:$('row').valueAsNumber,col:$('col').valueAsNumber,radius:$('radius').valueAsNumber,axis:+$('axis').value,shift:f?.shift||0,peek:!!f?.delta,pins:f?.pins||[],keep_faces:$('faceLock').checked,core_radius:$('coreCut').checked?$('coreRadius').valueAsNumber:null});
+function invalidate(message=''){
+ $('alternative').hidden=true;
+ for(const id of ['remove','block'])$(id).disabled=true;
+ $('preview').disabled=!f?.new.length;
+ $('cancel').disabled=!f;
+ $('summary').textContent='Preview the selection before saving.';
+ $('frameWarning').textContent=message;
+ if(!dirty&&f){dirty=true;draw()}
+}
 async function act(cmd,opts={}){
- if(busy)return;busy=true;document.body.classList.add('busy');$('notice').textContent=cmd==='resume'?'Growing on a copy…':'';
+ if(busy)return;busy=true;document.body.classList.add('busy');document.querySelector('main').inert=true;$('notice').textContent=cmd==='resume'?'Growing on a copy…':'';
  try{
  if(replay){
  const name=cmd==='view'?(opts.view?.peek?'preview':'start'):({release:'open',restore:'start',reblock:'block',resume:'grown'}[cmd]||cmd);
@@ -159,9 +275,19 @@ async function act(cmd,opts={}){
  f=data.frame||data;render();
  if(data.result){let r=data.result;$('notice').textContent=r.path?'Exported to '+r.path:r.added!==undefined?'Added '+r.added+' vertices. '+r.moved+' native shifts and '+r.missing+' missing points corrected.':'Saved a new revision.'}
  else if(!f.native)$('notice').textContent='To grow here, restart the server with --exe and --normal.';
- }catch(e){$('notice').textContent=e.message;for(const k of ['block','remove'])$(k).disabled=true;$('preview').disabled=false}finally{document.body.classList.remove('busy');busy=false}
+ }catch(e){$('notice').textContent=e.message;invalidate(e.message)}
+ finally{document.body.classList.remove('busy');document.querySelector('main').inert=false;busy=false}
 }
-function locate(v={}){act('view',{view:{...view(),...v}})}
+function locate(v={}){
+ const selection={...view(),...v};
+ const {row,col,radius,core_radius}=selection;
+ if(!replay){
+  if(![row,col].every(k=>Number.isInteger(k)&&k>=0))return invalidate('Enter a zero-based row and column.');
+  if(!Number.isInteger(radius)||radius<1||radius>100)return invalidate('Radius must be a whole number from 1 to 100.');
+  if(core_radius!=null&&!(core_radius>0&&core_radius<=radius))return invalidate('Use an inner radius greater than zero and at most '+radius+'.');
+ }
+ act('view',{view:selection});
+}
 map.onclick=e=>{
  if(replay||!f||busy)return;
  const r=map.getBoundingClientRect();
@@ -170,20 +296,33 @@ map.onclick=e=>{
 };
 $('lens').onclick=e=>{
  if(replay||!f||busy||!show)return;
+ if(dirty)return invalidate('Preview the new selection before placing pins.');
  const r=$('lens').getBoundingClientRect(),[x,y,w]=lensFrame();
  const a=Math.round(y+w*(e.clientY-r.top)/r.height),b=Math.round(x+w*(e.clientX-r.left)/r.width);
  let pins=f.pins.filter(([i,j])=>i!==a||j!==b);
  if(pins.length===f.pins.length)pins.push([a,b]);
  locate({pins,peek:true});
 };
+$('depth').onchange=()=>locate({peek:!dirty&&!!(f.delta||f.warning)});
 $('clearPins').onclick=()=>locate({pins:[],peek:true});
 $('labels').onclick=()=>{show=!show;$('labels').textContent=show?'Hide overlay':'Show overlay';draw()};
-$('faceLock').onchange=()=>{for(let id of ['remove','block'])$(id).disabled=true;locate({peek:true})};
-$('preview').onclick=()=>locate({peek:true});$('cancel').onclick=()=>locate({peek:false});
+for(const id of ['coreCut','faceLock'])$(id).onchange=()=>{coreControls();invalidate();locate({peek:true})};
+$('preview').onclick=()=>locate({peek:true});
+$('tryWider').onclick=()=>{
+ if(!dirty&&f?.suggestion)locate({radius:f.suggestion.radius,peek:true});
+};
+$('cancel').onclick=()=>locate({row:f.row,col:f.col,radius:f.radius,core_radius:f.core_radius??null,keep_faces:!!f.keep_faces,peek:false});
 $('go').onclick=()=>locate({peek:false,shift:0});
-for(const id of ['row','col','radius'])$(id).oninput=()=>{for(const k of ['remove','block'])$(k).disabled=true;$('preview').disabled=false};
+for(const id of ['row','col','radius','coreRadius']){
+ $(id).oninput=()=>{coreControls();invalidate()};
+ $(id).onkeydown=e=>{if(e.key==='Enter')locate({peek:true})};
+}
 $('axis').onchange=$('center').onclick=()=>locate({shift:0});$('next').onclick=()=>locate({shift:f.shift+1});$('prev').onclick=()=>locate({shift:f.shift-1});
-for(let k of ['remove','block'])$(k).onclick=()=>act(k,{view:{row:f.row,col:f.col,radius:f.radius,pins:f.pins,keep_faces:f.keep_faces}});
+for(let k of ['remove','block'])$(k).onclick=()=>{
+ const controls=view();
+ if(!replay&&(dirty||!f.delta||['row','col','radius','core_radius','keep_faces'].some(key=>controls[key]!==f[key])))return invalidate('Settings changed. Preview the cut again.');
+ act(k,{view:{row:f.row,col:f.col,radius:f.radius,pins:f.pins,keep_faces:f.keep_faces,core_radius:f.core_radius??null}});
+};
 $('export').onclick=()=>act('export');$('resume').onclick=()=>act('resume',{steps:+$('steps').value,filter:$('filter').checked});
 if(replay){
  $('mode').textContent='OFFLINE REPLAY · PARIS4';$('guide').textContent='Recorded positions. Preview the cut, cancel or commit. Choose Remove & exclude to replay native growth.';

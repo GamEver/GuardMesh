@@ -29,3 +29,13 @@
 !/docs/D13-gap.png
 !/docs/trials.csv
 !/docs/check_results.py
+!/docs/core-editor.png
+!/docs/core-comparison.png
+!/docs/core-starts.csv
+!/docs/core-regions.csv
+!/docs/check_core.py
+!/docs/transfer.png
+!/docs/transfer-starts.csv
+!/docs/transfer-regions.csv
+!/docs/check_transfer.py
+!/docs/reproduce.py

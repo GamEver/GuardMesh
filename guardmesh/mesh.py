@@ -284,6 +284,6 @@ def safe(mesh, fixed, shape, prune=False):
     return int(reject.sum())
 
 
-def remove(mesh,fixed,shape,row,col,radius,*,pins=(),keep_faces=False):
+def remove(mesh,fixed,shape,row,col,radius,*,pins=(),keep_faces=False,core_radius=None):
     from .pick import select
-    return select(mesh,fixed,shape,row,col,radius,pins=pins,keep_faces=keep_faces)
+    return select(mesh,fixed,shape,row,col,radius,pins=pins,keep_faces=keep_faces,core_radius=core_radius)

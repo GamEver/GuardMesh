@@ -1,12 +1,16 @@
-# GuardMesh
+# GuardMesh 0.3.0rc2
 
 Review and correct a GrowPatch extension while keeping an accepted surface fixed. GuardMesh overlays a tifxyz mesh on CT slices, previews which vertices and faces a cut would remove, and lets you prevent regrowth at those grid positions.
 
 Use it when you need to **preserve reviewed coordinates and generations** through another native growth step. For ordinary continuation, use GrowPatch directly. GuardMesh cannot decide which papyrus layer is correct.
 
-![GuardMesh showing a proposed cut on the synthetic surface, protected neighboring faces and three adjacent CT slices](docs/editor.png)
+**Second scroll** · [Inspect the PHerc. 139 comparison and run the first real example](docs/transfer.md). Use **CT depth** to inspect texture on either side of the surface before deciding where to cut. After saving an object in VC3D, [compare the re-export](USAGE.md#checking-a-vc3d-round-trip) with your original in a read-only check.
 
-*The synthetic example at row 6, column 10, radius 3. Face protection retains 9 of the 22 new vertices inside the ring. The proposed cut affects 16 faces, all centered inside the ring.*
+**Core cut** · Choose **Core cut** when the center must go but you want to keep as much of the surrounding growth as the support checks allow. The original disk brush remains the default. [See the matched comparison and its limits](docs/core.md).
+
+![A core cut in the synthetic editor. Pink points are required removals and purple diamonds mark unsupported neighbors.](docs/core-editor.png)
+
+*The synthetic example at row 6, column 10, inner radius 3.5 and outer radius 5. There are 22 required removals and five extra points that would lose support. The preview affects 27 complete faces, all centered inside the outer ring.*
 
 ## Quick start
 
@@ -29,7 +33,7 @@ guardmesh init work example/parent example/grown example/ct.zarr
 guardmesh serve work --port 8765
 ```
 
-Open the [local editor](http://127.0.0.1:8765/). To reproduce the preview above, enter row **6**, column **10** and radius **3**. Choose **Preview cut**, then check **Keep faces centered outside the ring**. Review the highlighted vertices and adjacent slices before committing.
+Open the [local editor](http://127.0.0.1:8765/). Enter row **6**, column **10** and radius **5**. Choose **Preview cut** to see the original brush. Check **Keep faces centered outside the outer radius**, then enable **Core cut** with inner radius **3.5**. The preview updates without saving. Check the purple diamonds and the three adjacent CT slices before you commit.
 
 | Action | Effect |
 | --- | --- |
@@ -41,11 +45,21 @@ Open the [local editor](http://127.0.0.1:8765/). To reproduce the preview above,
 
 Keep the entire workspace for edit history. An exported mesh carries exclusions but does not contain per-operation undo history. Workspaces, exports and solver logs may contain local paths and scan data.
 
+## What survived one more growth step?
+
+On PHerc. 139 the protected workflow preserved all 22,282 retained visible vertices in 12 scripted starts. A single planned VC3D stroke hit every required position in 11 starts. Across those 11 pairs, Core cut removed 14 extra vertices and the planned stroke removed 80.
+
+An exploratory native plan using **multiple clicks** hit all 12 targets with fewer extra removals than Core (10 versus 18). Core preserved more complete faces (372 lost versus 390) and removed fewer suspected wrong-sheet faces. No human time or sheet accuracy gain has been established. [Compare both protocols and the failure case](docs/transfer.md).
+
+![PHerc. 139 surface texture, CT sections and one generation after the edit](docs/transfer.png)
+
 ## Real data and limitations
 
 Continuation requires the separate [Volume Cartographer](https://github.com/ScrollPrize/villa) executable, a co-registered CT crop and a matching normal grid. GuardMesh runs the native solver on a copy and checks the result before saving a revision. The optional R9 filter is off by default.
 
-In the stricter same-scroll comparison, both GuardMesh and a planned VC3D stroke met all 26 selection targets. Native optimization moved some retained vertices and removed less reference-connected area overall. GuardMesh preserved retained coordinates and generations through the next growth step. The experiments did not measure human editing time.
+In a small supplementary test on five new PHercParis4 regions, all four workflows met all ten selection targets. The default removed 204 extra points beyond the required core. Face protection reduced that count to 150. A target-informed VC3D click or straight stroke removed 68 extras, and Core cut with face protection removed 10. The native solver can legitimately adjust retained points. The protected workflow kept their coordinates and generations fixed in all ten continuations. [Read the methods and trade-offs](docs/core.md).
+
+The original comparison below used the default brush. Native optimization moved some retained vertices and the planned stroke removed less reference-connected area than the default brush in the strict trial. The experiments did not measure human editing time.
 
 ![Real Paris 4 input and two native continuations with CT sections and a grid detail](docs/D01-crowded.png)
 
@@ -59,4 +73,4 @@ In the stricter same-scroll comparison, both GuardMesh and a planned VC3D stroke
 
 ## License and credits
 
-The software is available under the [MIT License](LICENSE). The real CT figures and associated measurements are subject to [separate data terms and attribution](docs/README.md#source-and-use). The example uses generated data. The native comparison used [Vesuvius Challenge — CT Scans of Herculaneum Papyri](https://scrollprize.org/data) and the [PHercParis4 dataset](https://scrollprize.org/data_browser/PHercParis4). Third-party software and scan data have their own terms and are distributed separately.
+The software is available under the [MIT License](LICENSE). The real CT figures and associated measurements are subject to [Paris 4 terms](docs/README.md#source-and-use) and [PHerc. 139 terms](docs/transfer.md#data-credit). The example uses generated data. The native comparison used [Vesuvius Challenge — CT Scans of Herculaneum Papyri](https://scrollprize.org/data) and the [PHercParis4 dataset](https://scrollprize.org/data_browser/PHercParis4). Third-party software and scan data have their own terms and are distributed separately.

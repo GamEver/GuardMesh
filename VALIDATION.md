@@ -1,5 +1,9 @@
 # Local correction and continued growth
 
+[PHerc. 139 follow-up](docs/transfer.md) covers six regions of a second scroll, the stronger multiple-click control and a real VC3D round trip. The [optional replay script](docs/reproduce.py) rebuilds the first GuardMesh example.
+
+The results below apply to the original brush. See [Core cut evaluation](docs/core.md) for a separate post-submission comparison with new objectives, controls and five additional regions.
+
 GuardMesh preserves a reviewed checkpoint across a native GrowPatch run. Its brush cannot determine which papyrus layer is correct. In the stricter trial, a planned VC3D stroke removed less reference-connected area than the default GuardMesh cut.
 
 [Side-by-side surfaces and XY sections](docs/README.md) · [Per-start results](docs/trials.csv) · [Source and terms](docs/README.md#source-and-use)
