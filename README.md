@@ -4,6 +4,10 @@ Review and correct a GrowPatch extension while keeping an accepted surface fixed
 
 Use it when you need to **preserve reviewed coordinates and generations** through another native growth step. For ordinary continuation, use GrowPatch directly. GuardMesh cannot decide which papyrus layer is correct.
 
+> **[Second-scroll validation on PHerc. 139](https://github.com/GamEver/GuardMesh/blob/39da73a266dfb593c7c4bcee6c0b8b29f348c0c7/docs/transfer.md) · v0.3.0rc2 · 26 December 2026**
+>
+> Across 12 scripted starts in six regions, Core cut with face protection removed all 301 target vertices and 18 additional vertices. After one native GrowPatch generation, GuardMesh preserved the coordinates and generation numbers of all 22,282 visible vertices retained after editing. We chose the targets by geometry, without labeling them as sheet errors.
+
 ![GuardMesh showing a proposed cut on the synthetic surface, protected neighboring faces and three adjacent CT slices](docs/editor.png)
 
 *The synthetic example at row 6, column 10, radius 3. Face protection retains 9 of the 22 new vertices inside the ring. The proposed cut affects 16 faces, all centered inside the ring.*
